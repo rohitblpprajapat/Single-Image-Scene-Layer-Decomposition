@@ -33,7 +33,7 @@ orin-gpu = [
     "einops>=0.7.0",
     "scikit-image>=0.21.0; python_version < '3.9'",
     "scikit-image>=0.22.0; python_version >= '3.9'",
-    "simple-lama-inpainting>=0.1.2",
+    "simple-lama-inpainting>=0.1.0",
     "lpips>=0.1.4",
     "opencv-python-headless<4.10",
 ]

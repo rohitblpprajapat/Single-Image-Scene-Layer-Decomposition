@@ -94,28 +94,28 @@ def order_regions_near_to_far(
         depths.append(float(np.median(vals)) if vals.size > 0 else 1.0)
 
     indices = list(range(len(regions)))
-    # Initial sort: primary median_depth ascending (0.0=near -> 1.0=far), things before stuff on close ties
+    # Initial sort: things strictly precede stuff; within stuff, residual_bg is always last;
+    # primary key within each group is median_depth ascending (0.0=near -> 1.0=far).
     indices.sort(
         key=lambda i: (
-            depths[i],
             0 if regions[i].category == LayerCategory.THING else 1,
+            1 if (regions[i].category == LayerCategory.STUFF and regions[i].label == "residual_bg") else 0,
+            depths[i],
             -int(regions[i].mask.sum()),
         )
     )
 
-    # Local pairwise tie-breaker passes for adjacent items within tie_tolerance
+    # Local pairwise tie-breaker passes within the same category (never move stuff before thing or residual_bg)
     for _ in range(len(indices)):
         swapped = False
         for pos in range(len(indices) - 1):
             i, j = indices[pos], indices[pos + 1]
-            if abs(depths[i] - depths[j]) > tie_tolerance:
-                continue
             ri, rj = regions[i], regions[j]
-            # Keep foreground things in front of stuff on ties
             if ri.category != rj.category:
-                if ri.category == LayerCategory.STUFF and rj.category == LayerCategory.THING:
-                    indices[pos], indices[pos + 1] = j, i
-                    swapped = True
+                continue
+            if ri.label == "residual_bg" or rj.label == "residual_bg":
+                continue
+            if abs(depths[i] - depths[j]) > tie_tolerance:
                 continue
             pref = _shared_boundary_occlusion_preference(
                 ri.mask, rj.mask, depth_map, band_px=boundary_band_px

@@ -4,12 +4,17 @@ from __future__ import annotations
 
 import colorsys
 import json
+import sys
 from pathlib import Path
 from typing import List, Optional
 
 import numpy as np
 import typer
 from PIL import Image
+
+_REPO_ROOT = str(Path(__file__).resolve().parents[1])
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
 
 from scene_layers.schema import Manifest
 from scene_layers.stages.composite import recomposite_layers

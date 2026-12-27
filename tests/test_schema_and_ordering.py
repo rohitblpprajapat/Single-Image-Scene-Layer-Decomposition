@@ -146,3 +146,26 @@ def test_depth_normalization_and_tie_resolution() -> None:
     assert ordered[0].region.label == "person"
     assert ordered[1].region.label == "chair"
     assert ordered[2].region.label == "wall"
+
+
+def test_residual_bg_and_stuff_always_after_things() -> None:
+    # Even if residual_bg has a lower median depth than a thing, things must precede stuff
+    # and residual_bg must be the farthest plane (z_index = K-1).
+    depth = np.full((60, 60), 0.2, dtype=np.float32)  # residual_bg appears shallow
+    depth[10:40, 10:40] = 0.7  # foreground thing farther in normalized depth
+    depth[40:60, :] = 0.5      # floor stuff
+
+    thing_mask = np.zeros((60, 60), dtype=bool)
+    thing_mask[10:40, 10:40] = True
+    floor_mask = np.zeros((60, 60), dtype=bool)
+    floor_mask[40:60, :] = True
+    residual_mask = ~(thing_mask | floor_mask)
+
+    regions = [
+        SemanticRegion(0, "residual_bg", LayerCategory.STUFF, 1.0, residual_mask),
+        SemanticRegion(1, "floor", LayerCategory.STUFF, 0.9, floor_mask),
+        SemanticRegion(2, "sofa", LayerCategory.THING, 0.8, thing_mask),
+    ]
+    ordered = order_regions_near_to_far(regions, depth, tie_tolerance=0.02, erode_px=2)
+    assert [o.region.label for o in ordered] == ["sofa", "floor", "residual_bg"]
+    assert [o.z_index for o in ordered] == [0, 1, 2]

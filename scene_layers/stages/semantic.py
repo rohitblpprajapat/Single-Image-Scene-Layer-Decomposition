@@ -278,7 +278,14 @@ class SemanticGrouper:
                 outputs, target_sizes=[rgb.size[::-1]]
             )[0]
             panoptic_seg = processed["segmentation"].detach().cpu().numpy().astype(np.int32)
-            segments_info = processed["segments_info"]
+            metadata = getattr(processor.image_processor, "metadata", {}) or {}
+            thing_ids = {int(tid) for tid in metadata.get("thing_ids", [])}
+            segments_info = []
+            for seg in processed["segments_info"]:
+                seg_copy = dict(seg)
+                if "isthing" not in seg_copy:
+                    seg_copy["isthing"] = int(seg_copy["label_id"]) in thing_ids
+                segments_info.append(seg_copy)
             id2label = {int(k): v for k, v in model.config.id2label.items()}
             return panoptic_seg, segments_info, id2label
         finally:

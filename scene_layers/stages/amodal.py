@@ -176,32 +176,67 @@ class ObjectClearPeelAdapter:
             ]
 
     def _load_objectclear_or_sdxl_inpaint(self):
+        import os
+        import sys
+        import warnings
         import torch
 
         dtype = resolve_torch_dtype(self.dtype_name, self.device)
         try:
-            from huggingface_hub import hf_hub_download
-            import importlib.util
-
-            pipeline_py = hf_hub_download(
-                repo_id=self.config.objectclear_model_id, filename="pipeline_objectclear.py"
+            extra_repo = os.environ.get(
+                "OBJECTCLEAR_REPO",
+                "/media/robotics/trinetra/scene_layers/third_party/ObjectClear",
             )
-            spec = importlib.util.spec_from_file_location("pipeline_objectclear", pipeline_py)
-            module = importlib.util.module_from_spec(spec)
-            assert spec and spec.loader
-            spec.loader.exec_module(module)
-            pipe = module.ObjectClearPipeline.from_pretrained_with_custom_modules(
-                self.config.objectclear_model_id,
+            if os.path.isdir(extra_repo) and extra_repo not in sys.path:
+                sys.path.insert(0, extra_repo)
+            from huggingface_hub import snapshot_download
+            from safetensors.torch import load_file
+            import torchvision.transforms as T
+            from transformers import CLIPConfig, CLIPModel
+            from objectclear.models.clip_image_encoder import CLIPImageEncoder  # type: ignore
+            from objectclear.models.postfuse_module import PostfuseModule  # type: ignore
+            from objectclear.pipelines import ObjectClearPipeline  # type: ignore
+
+            use_fp16 = dtype == torch.float16
+            ignore_patterns = ["*model.safetensors", "*model.bin"] if use_fp16 else ["*.fp16.safetensors", "*.fp16.bin"]
+            local_path = snapshot_download(
+                repo_id=self.config.objectclear_model_id,
+                cache_dir=os.environ.get("HF_HOME"),
+                ignore_patterns=ignore_patterns,
+            )
+
+            weight_name = "model.fp16.safetensors" if use_fp16 else "model.safetensors"
+            clip_cfg = CLIPConfig.from_pretrained(local_path, subfolder="image_prompt_encoder")
+            clip_model = CLIPModel(clip_cfg)
+            clip_sd = load_file(os.path.join(local_path, "image_prompt_encoder", weight_name))
+            clip_model.load_state_dict(clip_sd, strict=False)
+            image_prompt_encoder = CLIPImageEncoder(
+                clip_model.vision_model,
+                clip_model.visual_projection,
+                T.Normalize((0.48145466, 0.4578275, 0.40821073), (0.26862954, 0.26130258, 0.27577711)),
+            )
+
+            postfuse_module = PostfuseModule(embed_dim=2048, embed_dim_img=768)
+            postfuse_sd = load_file(os.path.join(local_path, "postfuse_module", weight_name))
+            postfuse_module.load_state_dict(postfuse_sd)
+
+            pipe = super(ObjectClearPipeline, ObjectClearPipeline).from_pretrained(
+                local_path,
                 torch_dtype=dtype,
-                variant="fp16" if dtype == torch.float16 else None,
-                apply_attention_guided_fusion=True,
-            ).to(self.device)
+                image_prompt_encoder=image_prompt_encoder,
+                postfuse_module=postfuse_module,
+                variant="fp16" if use_fp16 else None,
+            )
+            pipe.apply_attention_guided_fusion = True
+            pipe.to(device=self.device, dtype=dtype)
             if hasattr(pipe, "enable_vae_slicing"):
                 pipe.enable_vae_slicing()
-            if hasattr(pipe, "enable_attention_slicing"):
-                pipe.enable_attention_slicing()
             return pipe, "objectclear"
-        except Exception:
+        except Exception as exc:
+            warnings.warn(
+                f"ObjectClearPipeline load failed ({exc!r}); falling back to sdxl_inpaint_fallback.",
+                RuntimeWarning,
+            )
             from diffusers import AutoPipelineForInpainting
 
             pipe = AutoPipelineForInpainting.from_pretrained(
@@ -222,22 +257,38 @@ class ObjectClearPeelAdapter:
         mask_img = Image.fromarray((dilated_mask.astype(np.uint8) * 255), mode="L")
         generator = torch.Generator(device=self.device).manual_seed(42)
 
+        # ObjectClear is trained on short-side=512 (multiples of 16)
+        target_short = 512
+        if min(w, h) < target_short:
+            run_w = ((w + 15) // 16) * 16
+            run_h = ((h + 15) // 16) * 16
+        elif w < h:
+            run_w = target_short
+            run_h = ((int(h * target_short / w) + 15) // 16) * 16
+        else:
+            run_h = target_short
+            run_w = ((int(w * target_short / h) + 15) // 16) * 16
+
+        run_canvas = canvas.resize((run_w, run_h), Image.BICUBIC)
+        run_mask = mask_img.resize((run_w, run_h), Image.NEAREST)
+
         kwargs = {
-            "image": canvas,
-            "mask_image": mask_img,
+            "prompt": "remove the instance of object",
+            "image": run_canvas,
+            "mask_image": run_mask,
             "guidance_scale": self.config.guidance_scale,
             "num_inference_steps": self.config.num_inference_steps,
             "generator": generator,
+            "height": run_h,
+            "width": run_w,
         }
         if pipe.__class__.__name__ == "ObjectClearPipeline":
-            kwargs["return_attn_map"] = True
-        else:
-            kwargs["prompt"] = "clean empty background without foreground objects or shadows"
+            kwargs["return_attn_map"] = False
 
         with torch.inference_mode():
             result = pipe(**kwargs)
 
-        clean_bg = result.images[0].convert("RGB").resize((w, h), Image.BILINEAR)
+        clean_bg = result.images[0].convert("RGB").resize((w, h), Image.BICUBIC)
         attn_map = None
         if hasattr(result, "attn_maps") and result.attn_maps:
             attn_pil = result.attn_maps[0].convert("L").resize((w, h), Image.BILINEAR)
@@ -451,9 +502,13 @@ def _inpaint_lama(image: Image.Image, mask: np.ndarray) -> Image.Image:
     try:
         from simple_lama_inpainting import SimpleLama
 
+        w, h = image.size
         lama = SimpleLama()
         mask_img = Image.fromarray((mask.astype(np.uint8) * 255), mode="L")
-        return lama(image.convert("RGB"), mask_img).convert("RGB")
+        out = lama(image.convert("RGB"), mask_img).convert("RGB")
+        if out.size != (w, h):
+            out = out.crop((0, 0, w, h))
+        return out
     except Exception:
         # Pure-numpy fast nearest-pixel fallback if simple-lama-inpainting is absent
         arr = np.asarray(image.convert("RGB"), dtype=np.uint8).copy()

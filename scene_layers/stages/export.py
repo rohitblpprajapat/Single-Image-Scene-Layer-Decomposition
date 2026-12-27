@@ -42,7 +42,10 @@ def export_psd_layers(
         rgba = layer.rgba.convert("RGBA")
         if rgba.size != (width, height):
             rgba = rgba.resize((width, height), Image.BILINEAR)
-        PixelLayer.frompil(rgba, psd, name=name)
+        layer_obj = PixelLayer.frompil(rgba, psd, name=name)
+        layer_obj.name = name
+        if layer_obj not in psd:
+            psd.append(layer_obj)
 
     psd.save(str(psd_path))
     return psd_path.name
