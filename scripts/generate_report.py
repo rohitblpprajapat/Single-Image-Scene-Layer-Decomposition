@@ -382,15 +382,15 @@ def build_report(pdf_path: Path) -> None:
             "translates both the cat and its cast shadows cleanly while uncovering the occluded remote.",
             body,
         ))
-        story.append(RLImage(str(Path("docs/assets/cats_sofa_comparison.png")), width=6.4 * inch, height=3.45 * inch))
-        story.append(Spacer(1, 6))
+        story.append(RLImage(str(Path("docs/assets/cats_sofa_comparison.png")), width=5.9 * inch, height=3.18 * inch))
+        story.append(Spacer(1, 4))
         story.append(Paragraph(
             "Below: <b>room_scene</b> (COCO val2017) decomposed via <i>matte_inpaint</i> into 27 depth-ordered "
             "layers (PSNR 30.14 dB, SSIM 0.9588, LPIPS 0.0264), isolating the nearest foreground vase (layer 00) "
             "ahead of midground furniture and background walls/windows.",
             body,
         ))
-        story.append(RLImage(str(Path("docs/assets/room_scene_summary.png")), width=6.4 * inch, height=1.60 * inch))
+        story.append(RLImage(str(Path("docs/assets/room_scene_summary.png")), width=5.9 * inch, height=1.48 * inch))
         story.append(Spacer(1, 4))
         story.append(Paragraph("6. Observed Limitations & Next Steps", h1))
         story.append(Paragraph(
