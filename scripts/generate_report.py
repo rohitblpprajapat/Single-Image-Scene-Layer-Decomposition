@@ -392,16 +392,41 @@ def build_report(pdf_path: Path) -> None:
         ))
         story.append(RLImage(str(Path("docs/assets/room_scene_summary.png")), width=5.9 * inch, height=1.48 * inch))
         story.append(Spacer(1, 4))
-        story.append(Paragraph("6. Observed Limitations & Next Steps", h1))
+        story.append(Paragraph("6. Observed Limitations, Improvements & Research Roadmap", h1))
+        story.append(Paragraph("6.1 Immediate Engineering Improvements", h2))
         story.append(Paragraph(
-            "- <b>Multi-peel resampling & halo tint:</b> Running 5 sequential ObjectClear peels at short-side 512 "
-            "introduces mild VAE softness (27.53 dB PSNR) and a faint blanket tint inside the shadow halo; "
-            "compositing untouched pixels outside the dilated effect zone would sharpen background fidelity.", bullet
+            "- <b>Untouched-Pixel Composite Guard:</b> Running 5 sequential ObjectClear peels at short-side 512 "
+            "introduced mild VAE softness (27.53 dB PSNR). Compositing <i>clean_bg</i> onto the crisp input "
+            "canvas only inside a feathered <i>dilated_mask U shadow_zone</i> preserves untouched background sharpness.", bullet
         ))
         story.append(Paragraph(
-            "- <b>Depth Kendall's tau on GT datasets & Phase 3:</b> COCO val2017 lacks GT dense depth maps "
-            "(<i>mean_kendall_tau = null</i>; ordering logic verified synthetically). Evaluating on Hypersim/LayerFolio "
-            "and enabling Phase 3 <i>Marigold-IID</i> (<i>--intrinsic</i>) are ready behind existing interfaces.", bullet
+            "- <b>Chromaticity-Gated Shadow Extraction:</b> Adding a normalized color-angle check inside the "
+            "48 px shadow halo prevents subtle fabric-fold shading shifts from appearing as faint tinted fringes "
+            "(seen around the blanket crease in <i>cats_sofa</i> layer 00).", bullet
+        ))
+        story.append(Paragraph(
+            "- <b>Granularity Controls & GT Evaluation:</b> Adding configurable <i>stuff_override_labels</i> (e.g., "
+            "treating unqueried large furniture like <i>sofa</i> as background planes), benchmarking Kendall's tau "
+            "on ground-truth depth datasets (Hypersim / LayerFolio), and running Phase 3 <i>Marigold-IID</i> "
+            "(<i>--intrinsic</i>) GPU relighting benchmarks.", bullet
+        ))
+
+        story.append(Paragraph("6.2 Future Research Directions", h2))
+        story.append(Paragraph(
+            "- <b>Single-Pass Depth-Conditioned Multi-Layer Diffusion (<=8B):</b> Replace sequential O(M) peels "
+            "with a depth-ordered RGBA-VAE + Diffusion Transformer distilled/LoRA-adapted to fit <=24 GB edge GPUs, "
+            "eliminating cumulative VAE drift and linear peel runtime.", bullet
+        ))
+        story.append(Paragraph(
+            "- <b>Differentiable Linear-Radiance + Shadow Compositing Loss:</b> Jointly supervise per-layer "
+            "albedo, shading, and causal shadow alpha via linear compositing "
+            "<i>I_lin = sum_z alpha_z (A_z * S_z) prod_{k&lt;z}(1 - alpha_k)</i> on paired datasets (DESOBA, "
+            "LayerFolio, Hypersim) to support physical shadow re-casting after object relocation.", bullet
+        ))
+        story.append(Paragraph(
+            "- <b>RGB-D Amodal Completion & Edge TensorRT Distillation:</b> Condition amodal completion on Stage 2 "
+            "depth/normals for 2.5D parallax consistency, and share visual backbone features with TensorRT FP16/INT8 "
+            "export to lower Jetson AGX Orin latency from 106.8s toward interactive (<10s) rates.", bullet
         ))
 
         doc.build(story)

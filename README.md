@@ -207,6 +207,22 @@ python -m scene_layers eval path/to/dataset --backends objectclear,matte_inpaint
 
 ---
 
+## What's Next: Engineering Improvements & Research Roadmap
+
+### Immediate Engineering Improvements (On Current Codebase)
+1. **Untouched-Background Composite Guard (`amodal.py`):** Composite `ObjectClear`'s `clean_bg` back onto the original crisp `working_canvas` only within a feathered mask of `dilated_mask ∪ shadow_zone` so untouched pixels avoid cumulative SDXL VAE encode/decode softening (addressing the 27.53 dB multi-peel PSNR drop on `cats_sofa`).
+2. **Chromaticity-Gated Shadow Extraction (`extract_shadow_aware_rgba`):** Add a color-angle / saturation consistency check in the shadow halo so subtle blanket-fold shading shifts do not create faint color fringes (`layer_00.png` on `cats_sofa`).
+3. **Configurable Furniture-as-Stuff Override & Top-K Pruning (`semantic.py`):** Allow large background-anchoring objects (e.g., `sofa`, `bed`, `dining table`) to act as `stuff` planes unless explicitly queried, and bound small clutter layers (`room_scene` produced 27 layers).
+4. **GT Depth & Phase 3 Intrinsic Benchmarking:** Run `scene_layers eval` on datasets with ground-truth depth/layers (**Hypersim**, **LayerFolio**) to measure real-scene Kendall's $\tau$, and benchmark `--intrinsic` (`prs-eth/marigold-iid-lighting-v1-1`) linear $I \approx A \odot S$ RMSE and relighting edits on GPU.
+
+### Research Directions (Extending Toward a Research Paper)
+1. **Single-Pass Depth-Conditioned Multi-Layer Diffusion (Edge-Scale):** Sequential $O(M)$ peel loops accumulate VAE drift and scale linearly with object count. Distilling or LoRA-adapting a joint RGBA-VAE + MMDiT architecture (similar in spirit to `Qwen-Image-Layered`) with explicit near-to-far depth conditioning at $\le 8\text{B}$ parameters would enable single-pass decomposition within 24 GB unified memory.
+2. **Differentiable Intrinsic + Shadow Compositing Loss:** Train joint per-layer albedo, shading, and causal shadow alpha using linear-radiance recomposition loss $I_{\text{lin}} = \sum_z \alpha_z (A_z \odot S_z) \prod_{k < z}(1 - \alpha_k)$ on paired synthetic/real datasets (`DESOBA`, `LayerFolio`, `Hypersim`) so moved objects can **re-cast physically consistent shadows** onto new geometry.
+3. **3D-Consistent RGB-D Amodal Completion:** Condition Stage 3 amodal inpainting on Stage 2 dense depth and surface normals so occluded object/background regions stay geometrically consistent under 2.5D parallax and large translations.
+4. **Shared-Backbone & TensorRT Acceleration on Edge GPUs:** Share visual encoder features across panoptic/depth/matting heads and export `FP16`/`INT8` TensorRT engines to reduce Jetson AGX Orin latency from `106.8 s` toward interactive (`< 10 s`) throughput.
+
+---
+
 ## License
 
 MIT License — see [LICENSE](LICENSE).
