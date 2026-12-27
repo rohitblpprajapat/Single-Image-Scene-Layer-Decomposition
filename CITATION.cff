@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+title: "Single-Image Scene Layer Decomposition"
+message: "If you use this software or technical report in your research or engineering work, please cite it using the metadata below."
+type: software
+authors:
+  - family-names: Prajapat
+    given-names: Rohit
+repository-code: "https://github.com/rohitblpprajapat/Single-Image-Scene-Layer-Decomposition"
+license: MIT
+version: 0.1.0
+date-released: 2026-12-27
+keywords:
+  - computer-vision
+  - scene-layer-decomposition
+  - depth-ordering
+  - amodal-segmentation
+  - shadow-extraction
+  - image-editing
