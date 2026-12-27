@@ -1,0 +1,55 @@
+# Default configuration for Single-Image Layered Representation Pipeline
+domain: photorealistic_mixed
+output_dir: outputs
+export_psd: true
+enable_intrinsic: false # Deferred to Phase 3
+
+semantic:
+  oneformer_model_id: shi-labs/oneformer_coco_swin_large
+  grounding_dino_model_id: IDEA-Research/grounding-dino-base
+  sam_model_id: facebook/sam-vit-huge
+  birefnet_model_id: ZhengPeng7/BiRefNet
+  sam_backend: sam_hq # sam_hq | sam_hf | sam2
+  box_threshold: 0.32
+  text_threshold: 0.25
+  accessory_ioa_threshold: 0.75
+  default_queries:
+    - person
+    - car
+    - bicycle
+    - dog
+    - cat
+    - chair
+    - table
+    - sofa
+    - bottle
+    - cup
+    - potted plant
+    - lamp
+    - backpack
+    - handbag
+
+depth:
+  model_id: depth-anything/Depth-Anything-V2-Large-hf
+  tie_tolerance: 0.02
+  erode_px: 4
+  boundary_band_px: 5
+
+amodal:
+  backend: objectclear # objectclear | matte_inpaint | qwen_layered | layerdecomp
+  objectclear_model_id: jixin0101/ObjectClear
+  birefnet_model_id: ZhengPeng7/BiRefNet
+  qwen_layered_model_id: Qwen/Qwen-Image-Layered
+  qwen_layers: 4
+  qwen_resolution: 640
+  mask_dilate_px: 15
+  shadow_halo_px: 48
+  shadow_luma_threshold: 0.06
+  num_inference_steps: 20
+  guidance_scale: 2.5
+  max_side: 1024
+
+intrinsic:
+  model_id: prs-eth/marigold-iid-lighting-v1-1
+  num_inference_steps: 4
+  ensemble_size: 1

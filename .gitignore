@@ -1,0 +1,64 @@
+# === AI / Agent tooling & local artifacts ===
+.gemini/
+.claude/
+.codex/
+.cursor/
+.windsurf/
+.agent/
+.agents/
+.aider*
+CLAUDE.md
+GEMINI.md
+AGENTS.md
+*.agent.md
+brain/
+.system_generated/
+
+# === Secrets & local overrides ===
+.env
+.env.*
+*.pem
+*.key
+*.local.json
+config/*.local.json
+configs/*.local.yaml
+credentials*
+
+# === Python environments & build artifacts ===
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# === Model caches, weights, datasets & large outputs ===
+.hf_cache/
+.torch_cache/
+weights/
+checkpoints/
+outputs/
+samples/
+*.npy
+*.npz
+*.psd
+*.safetensors
+*.pt
+*.pth
+*.bin
+*.ckpt
+
+# === OS / Editor ===
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

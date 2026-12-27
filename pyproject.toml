@@ -1,0 +1,57 @@
+[build-system]
+requires = ["setuptools>=65.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "scene-layers"
+version = "0.1.0"
+description = "Modular, stage-isolated Single-Image Layered Representation Pipeline (Semantic Grouping, Near-to-Far Depth Ordering, Amodal RGBA with Causal Shadows, and Phase 3 Intrinsic Decomposition)."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.8"
+dependencies = [
+    "pydantic>=2.7,<2.11",
+    "numpy<1.25; python_version < '3.9'",
+    "numpy>=1.24; python_version >= '3.9'",
+    "pillow<11",
+    "scipy<1.11; python_version < '3.9'",
+    "scipy>=1.11; python_version >= '3.9'",
+    "psd-tools>=1.9.28",
+    "typer>=0.12.0",
+    "pyyaml>=6.0",
+    "typing-extensions>=4.7.0",
+]
+
+[project.optional-dependencies]
+orin-gpu = [
+    "transformers==4.46.3",
+    "diffusers>=0.30.2,<0.32.0",
+    "accelerate>=0.30.0,<1.1.0",
+    "huggingface-hub>=0.23.0,<0.26.0",
+    "safetensors>=0.4.0",
+    "timm==0.9.16",
+    "einops>=0.7.0",
+    "scikit-image>=0.21.0; python_version < '3.9'",
+    "scikit-image>=0.22.0; python_version >= '3.9'",
+    "simple-lama-inpainting>=0.1.2",
+    "lpips>=0.1.4",
+    "opencv-python-headless<4.10",
+]
+dev = [
+    "pytest>=7.4",
+    "ruff>=0.4",
+]
+
+[project.scripts]
+scene-layers = "scene_layers.cli:app"
+
+[tool.setuptools.packages.find]
+include = ["scene_layers*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 100
+target-version = "py38"
